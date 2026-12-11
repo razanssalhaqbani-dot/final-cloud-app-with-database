@@ -134,3 +134,81 @@ def enroll(request, course_id):
 
 
 
+
+from .models import Question, Choice, Submission
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
+
+def extract_answers(request):
+    submitted_answers = []
+    for key in request.POST:
+        if key.startswith('choice_'):
+            value = request.POST[key]
+            if value.isdigit():
+                submitted_answers.append(int(value))
+    return submitted_answers
+
+
+@login_required
+@require_POST
+def submit(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+    enrollment = get_object_or_404(
+        Enrollment, user=request.user, course=course
+    )
+    submission = Submission.objects.create(
+        enrollment=enrollment
+    )
+    selected_ids = extract_answers(request)
+    choices = Choice.objects.filter(
+        id__in=selected_ids,
+        question__lesson__course=course
+    )
+    submission.choices.set(choices)
+
+    return redirect(
+        'onlinecourse:show_exam_result',
+        course_id=course.id,
+        submission_id=submission.id
+    )
+
+
+@login_required
+def show_exam_result(request, course_id, submission_id):
+    course = get_object_or_404(Course, pk=course_id)
+    submission = get_object_or_404(
+        Submission,
+        pk=submission_id,
+        enrollment__user=request.user,
+        enrollment__course=course
+    )
+    selected_ids = list(
+        submission.choices.values_list('id', flat=True)
+    )
+
+    questions = Question.objects.filter(
+        lesson__course=course
+    )
+
+    total_score = sum(q.grade for q in questions)
+    earned_score = sum(
+        q.grade for q in questions
+        if q.is_get_score(selected_ids)
+    )
+
+    grade = round(
+        earned_score / total_score * 100, 2
+    ) if total_score else 0
+
+    context = {
+        'course': course,
+        'grade': grade,
+        'selected_ids': selected_ids,
+        'questions': questions,
+    }
+
+    return render(
+        request,
+        'onlinecourse/exam_result_bootstrap.html',
+        context
+    )

@@ -38,17 +38,43 @@
 <div class="container-fluid">
     {% if grade > 80 %}
     <div class="alert alert-success">
-       <!--HINT Display passed info -->
+       <h4>Congratulations! You passed the exam.</h4><p>Your score: {{ grade }}%</p>
     </div>
         {% else %}
         <div class="alert alert-danger">
-            <!--HINT Display failed info -->
+            <h4>Sorry! You failed the exam.</h4><p>Your score: {{ grade }}%</p>
         </div>
         <a class="btn btn-link text-danger" href="{% url 'onlinecourse:course_details' course.id %}">Re-test</a>
         {% endif %}
         <div class="card-columns-vertical mt-1">
         <h5 class="">Exam results</h5>
-            <!--HINT Display exam results-->
+            
+    {% for question in questions %}
+    <div class="card mt-3">
+        <div class="card-header">
+            <h5>{{ question.question_text }}</h5>
+        </div>
+        <div class="card-body">
+            {% for choice in question.choice_set.all %}
+                {% if choice.is_correct %}
+                    <p class="text-success">
+                        {{ choice.choice_text }} - Correct answer
+                        {% if choice.id in selected_ids %}
+                            (Selected)
+                        {% endif %}
+                    </p>
+                {% elif choice.id in selected_ids %}
+                    <p class="text-danger">
+                        {{ choice.choice_text }} - Incorrect answer (Selected)
+                    </p>
+                {% else %}
+                    <p>{{ choice.choice_text }}</p>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+    
         </div>
     </div>
 </body>
